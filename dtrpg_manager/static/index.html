@@ -202,6 +202,11 @@
       </div>
       <label class="check"><input id="ocr-keep" type="checkbox"> In full mode, keep searchable copies in the app folder (uses disk space)</label>
       <button id="ocr-save" class="secondary">Save OCR settings</button>
+      <h2>API access</h2>
+      <p class="hint">Other programs on this computer can use the same JSON API as this page: <a href="/api" target="_blank">/api</a> lists every endpoint, and <code>API.md</code> in the app folder explains them.
+        Programs that aren't web pages need no setup. A web page served from another address (for example a virtual tabletop at <code>http://localhost:30000</code>) must be listed here, one origin per line.</p>
+      <textarea id="cors-origins" rows="2" spellcheck="false" placeholder="http://localhost:30000"></textarea>
+      <button id="cors-save" class="secondary">Save allowed origins</button>
       <h2>Downloads on hold</h2>
       <p class="hint">Files whose download failed a check (checksum in strict mode, or not a PDF) are skipped by “Download all” for
         <input id="hold-hours" type="number" min="0" max="720" step="1" style="width:70px"> hours (0 = never hold). Downloading a single file from its product panel ignores the hold.</p>

@@ -42,6 +42,9 @@ class Config:
     fetch_filters: bool = True  # getFilters=1: DTRPG categories; slower server-side
     request_timeout: int = 120  # seconds to wait for an API response
     anthropic_api_key: str = ""  # pass 4 (Claude Haiku tag suggestions); or ANTHROPIC_API_KEY
+    # Browser origins (e.g. "http://localhost:30000") allowed to call the local API cross-origin.
+    # Programs that aren't browsers don't need this.
+    api_cors_origins: list = field(default_factory=list)
 
     _path: Path | None = field(default=None, repr=False, compare=False)
     _file_key: str = field(default="", repr=False, compare=False)

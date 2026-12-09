@@ -389,7 +389,7 @@ $("#hold-hours").addEventListener("change", (e) => api("/api/config", { method: 
 async function loadSettings() {
   loadHolds();
   api("/api/config").then((c) => { $("#ocr-cmd").value = c.ocr_command || ""; $("#ocr-lang").value = c.ocr_language || ""; $("#ocr-keep").checked = !!c.ocr_keep_pdf; }).catch(() => {});
-  api("/api/config").then((c) => { $("#local-folders").value = (c.local_folders || []).join("\n"); }).catch(() => {});
+  api("/api/config").then((c) => { $("#local-folders").value = (c.local_folders || []).join("\n"); $("#cors-origins").value = (c.api_cors_origins || []).join("\n"); }).catch(() => {});
   const c = await api("/api/config");
   const f = $("#settings-form");
   f.api_key.value = ""; f.api_key.placeholder = c.api_key_set ? `saved (${c.api_key})` : "paste your application key";
@@ -413,6 +413,8 @@ const saveFolders = () => api("/api/config", { method: "PATCH", body: { local_fo
 $("#ocr-save").addEventListener("click", () => api("/api/config", { method: "PATCH", body: {
   ocr_command: $("#ocr-cmd").value.trim() || "ocrmypdf", ocr_language: $("#ocr-lang").value.trim() || "eng", ocr_keep_pdf: $("#ocr-keep").checked } })
   .then(() => toast("OCR settings saved")).catch(fail));
+$("#cors-save").addEventListener("click", () => api("/api/config", { method: "PATCH", body: {
+  api_cors_origins: $("#cors-origins").value.split("\n").map((x) => x.trim()).filter(Boolean) } }).then(() => toast("Allowed origins saved")).catch(fail));
 $("#local-save").addEventListener("click", () => saveFolders().then(() => toast("Folders saved")).catch(fail));
 $("#local-scan").addEventListener("click", () => saveFolders().then(() => api("/api/local/scan", { method: "POST", body: {} }))
   .then(() => { toast("Scanning — progress under Jobs"); pollJobs(); }).catch(fail));

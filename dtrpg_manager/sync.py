@@ -223,16 +223,18 @@ class JobManager:
     def __init__(self) -> None:
         self._jobs: dict[str, dict[str, Any]] = {}
         self._cancel: dict[str, threading.Event] = {}
+        self._done: dict[str, threading.Event] = {}
         self._lock = threading.Lock()
 
     def start(self, kind: str, fn: Callable[..., Any]) -> str:
         """``fn(log, cancel_event)`` runs in a background thread."""
         jid = uuid.uuid4().hex[:10]
         job = {"id": jid, "kind": kind, "state": "running", "log": [], "started": now(), "result": None}
-        cancel = threading.Event()
+        cancel, done = threading.Event(), threading.Event()
         with self._lock:
             self._jobs[jid] = job
             self._cancel[jid] = cancel
+            self._done[jid] = done
 
         def log(msg: str) -> None:
             with self._lock:
@@ -251,6 +253,7 @@ class JobManager:
                 log(f"ERROR: {e}")
                 job["state"] = "failed"
             job["finished"] = now()
+            done.set()
 
         threading.Thread(target=run, daemon=True).start()
         return jid
@@ -262,6 +265,18 @@ class JobManager:
             ev.set()
         return ev is not None
 
+    def get(self, jid: str, wait: float = 0) -> dict[str, Any] | None:
+        """One job with its full log; with ``wait``, block up to that many seconds for it to finish."""
+        with self._lock:
+            done = self._done.get(jid)
+        if done is None:
+            return None
+        if wait > 0:
+            done.wait(wait)
+        with self._lock:
+            j = self._jobs[jid]
+            return dict(j, log=list(j["log"]))
+
     def list(self) -> list[dict[str, Any]]:
         with self._lock:
             return [dict(j, log=list(j["log"][-40:])) for j in reversed(self._jobs.values())][:20]
@@ -269,6 +284,18 @@ class JobManager:
     def running(self, kind: str) -> bool:
         with self._lock:
             return any(j["kind"] == kind and j["state"] == "running" for j in self._jobs.values())
+
+
+def reparse(lib: Library) -> int:
+    """Re-run normalisation over every product's stored raw JSON (after parser changes)."""
+    import json
+
+    n = 0
+    for row in lib._q("SELECT raw_json FROM products WHERE raw_json IS NOT NULL"):
+        raw = json.loads(row["raw_json"])
+        lib.upsert_product(normalize_product(raw), raw)
+        n += 1
+    return n
 
 
 RETRYABLE = {429, 500, 502, 503, 504}

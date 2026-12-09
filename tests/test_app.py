@@ -1229,3 +1229,65 @@ def test_stop_button_cancels_sync_job(cfg):
         assert c.get("/api/jobs").get_json()[0]["state"] == "cancelled"
     finally:
         web.sync_library = orig
+
+
+def test_local_api_for_other_programs(api, lib, cfg):
+    from dtrpg_manager.web import _hostname, create_app
+
+    sync_library(api, lib, cfg, progress=lambda m: None)
+    app = create_app(cfg, lib)
+    c = app.test_client()
+
+    # every endpoint documents itself in the /api index
+    idx = c.get("/api").get_json()
+    paths = {e["path"] for e in idx["endpoints"]}
+    assert {"/api/products", "/api/jobs/<jid>", "/api/reparse", "/api/enrich/classify"} <= paths
+    assert all(e["description"] for e in idx["endpoints"]), [e["path"] for e in idx["endpoints"] if not e["description"]]
+
+    # errors are JSON, not HTML
+    r = c.get("/api/products/nope")
+    assert r.status_code == 404 and "nope" in r.get_json()["error"]
+    assert c.post("/api/products/nope/tags", json={"name": "x"}).status_code == 404
+    assert c.put("/api/products").status_code == 405 and "error" in c.put("/api/products").get_json()
+    # JSON content type with an empty body is accepted; malformed JSON is a 400
+    assert c.post("/api/enrich/rules", content_type="application/json").status_code == 200
+    assert c.post("/api/enrich/rules", data="{nope", content_type="application/json").status_code == 400
+    # DELETE needs no body
+    tags = c.post("/api/products/1/tags", json={"kind": "genre", "name": "Horror"}).get_json()
+    assert c.delete(f"/api/products/1/tags/{tags[0]['id']}").get_json() == []
+
+    # tag filters by kind:name, unknown names are an error
+    c.post("/api/products/2/tags", json={"kind": "genre", "name": "Sci-Fi"})
+    assert [p["order_product_id"] for p in c.get("/api/products?tag=genre:sci-fi").get_json()["items"]] == ["2"]
+    assert c.get("/api/products?tag=genre:nope").status_code == 400
+    assert c.get("/api/tags").get_json()[0]["kind"] in ("genre", "tag")
+
+    # download dry run lists files without starting a job
+    dry = c.post("/api/download", json={"ids": ["2"], "dry_run": True}).get_json()
+    assert dry["count"] == 2 and not c.get("/api/jobs").get_json()
+    assert c.post("/api/reparse", json={}).get_json()["reparsed"] == 2
+
+    # jobs can be awaited
+    jid = c.post("/api/sync", json={}).get_json()["job"]
+    job = c.get(f"/api/jobs/{jid}?wait=10").get_json()
+    assert job["state"] != "running" and job["log"]
+    assert c.get("/api/jobs/missing").status_code == 404
+
+    # DNS rebinding: only local host names are accepted
+    assert c.get("/api/products", headers={"Host": "evil.example:8642"}).status_code == 403
+    assert c.get("/api/products", headers={"Host": "127.0.0.1:8642"}).status_code == 200
+    assert create_app(cfg, lib, allowed_hosts=None).test_client().get(
+        "/api/products", headers={"Host": "nas.lan:8642"}).status_code == 200
+    assert _hostname("[::1]:8642") == "::1" and _hostname("LocalHost:1") == "localhost"
+
+    # CORS: only listed browser origins may call cross-origin
+    vtt = {"Origin": "http://localhost:30000"}
+    assert c.post("/api/bulk/meta", json={}, headers=vtt).status_code == 403
+    assert "Access-Control-Allow-Origin" not in c.get("/api/products", headers=vtt).headers
+    assert c.patch("/api/config", json={"api_cors_origins": ["localhost:30000"]}).status_code == 400
+    assert c.patch("/api/config", json={"api_cors_origins": ["http://localhost:30000/"]}).get_json()[
+        "api_cors_origins"] == ["http://localhost:30000"]
+    pre = c.options("/api/bulk/meta", headers={**vtt, "Access-Control-Request-Method": "POST"})
+    assert pre.headers["Access-Control-Allow-Origin"] == "http://localhost:30000"
+    assert c.post("/api/bulk/meta", json={}, headers=vtt).status_code == 200
+    assert c.post("/api/bulk/meta", json={}, headers={"Origin": "https://evil.example"}).status_code == 403

@@ -8,7 +8,7 @@ A local library manager for a DriveThruRPG account. It provides:
 - **Random game suggestion**: filter by any mix of tags (AND), DTRPG category, status, type, player count, minimum rating, or favourites. Weighted mode favours favourites, "want-to-play" and unread items, and skips the last 10 picks. Products can be excluded from random picks individually.
 - **Metadata backup**: export to JSON or CSV, and re-import from JSON.
 
-The app has a browser UI served on `127.0.0.1` only, and a CLI.
+The app has a browser UI served on `127.0.0.1` only, a CLI, and a local JSON API for other programs on the same computer ([API.md](API.md)).
 
 ## Install
 
@@ -64,6 +64,14 @@ dtrpg-manager reparse                  # re-normalise stored raw JSON
 ```
 
 Configuration lives in `~/.config/dtrpg-manager/config.json` (`%APPDATA%\dtrpg-manager` on Windows, `~/Library/Application Support/dtrpg-manager` on macOS). The file is written with mode 600. The environment variables `DTRPG_API_KEY` (or `DRPG_TOKEN`, for compatibility with drpg), `DTRPG_LIBRARY_PATH`, and `DTRPG_MANAGER_HOME` override it.
+
+### Local API for other programs
+
+While `dtrpg-manager serve` runs, every feature is also available as a JSON API at `http://127.0.0.1:8642/api`, for scripts, VTT modules or other apps on this computer. `GET /api` lists every endpoint. [API.md](API.md) covers the conventions, waiting on background jobs, examples, CORS for web pages on other ports, running the server in the background, and the security model.
+
+```bash
+curl 'http://127.0.0.1:8642/api/suggest?tag=genre:horror&status=unread'
+```
 
 ## Local books
 
@@ -181,7 +189,7 @@ pip install -e .[dev]
 pytest
 ```
 
-The tests use a mocked API (`httpx.MockTransport`). They cover sync, filter hierarchy, tagging, suggestion weighting and exclusion, checksum rejection, path-traversal protection, CSRF guarding, and export/import round-trips.
+The tests use a mocked API (`httpx.MockTransport`). They cover sync, filter hierarchy, tagging, suggestion weighting and exclusion, checksum rejection, path-traversal protection, CSRF, DNS-rebinding and CORS guarding, the local API, and export/import round-trips.
 
 ## Credits
 

@@ -109,16 +109,9 @@ def cmd_diagnose(args: argparse.Namespace) -> int:
 
 def cmd_reparse(args: argparse.Namespace) -> int:
     """Re-run normalisation over stored raw JSON (after parser changes)."""
-    from .normalize import normalize_product
+    from .sync import reparse
 
-    cfg = _cfg(args)
-    lib = Library(cfg.db_path)
-    n = 0
-    for row in lib._q("SELECT raw_json FROM products WHERE raw_json IS NOT NULL"):
-        raw = json.loads(row["raw_json"])
-        lib.upsert_product(normalize_product(raw), raw)
-        n += 1
-    print(f"Re-parsed {n} products")
+    print(f"Re-parsed {reparse(Library(_cfg(args).db_path))} products")
     return 0
 
 
@@ -214,14 +207,20 @@ def cmd_related(args: argparse.Namespace) -> int:
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
-    from .web import create_app
+    from .web import LOOPBACK_HOSTS, create_app
 
     cfg = _cfg(args)
     if not cfg._path.exists():
         cfg.save()
-    app = create_app(cfg)
+    if args.host in ("0.0.0.0", "::", ""):
+        print("WARNING: listening on every network interface; anyone who can reach this computer can use the API.")
+        allowed = None
+    else:
+        allowed = LOOPBACK_HOSTS | {args.host.strip("[]").lower()}
+    app = create_app(cfg, allowed_hosts=allowed)
     url = f"http://{args.host}:{args.port}/"
     print(f"DTRPG Manager running at {url}  (Ctrl+C to stop)")
+    print(f"JSON API for other programs: {url}api  (endpoint list; see API.md)")
     if not args.no_browser:
         webbrowser.open(url)
     app.run(host=args.host, port=args.port, debug=False, threaded=True)
