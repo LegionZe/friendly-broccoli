@@ -73,6 +73,15 @@ While `dtrpg-manager serve` runs, every feature is also available as a JSON API 
 curl 'http://127.0.0.1:8642/api/suggest?tag=genre:horror&status=unread'
 ```
 
+**For Claude in other projects:** [integrations/claude/dtrpg-manager/SKILL.md](integrations/claude/dtrpg-manager/SKILL.md) is a Claude Code skill that teaches Claude this API: conventions, the common calls, and which calls need the user's permission. Install it for every project:
+
+```bash
+mkdir -p ~/.claude/skills/dtrpg-manager
+cp integrations/claude/dtrpg-manager/SKILL.md ~/.claude/skills/dtrpg-manager/
+```
+
+To install it for one project only, copy it to that project's `.claude/skills/dtrpg-manager/` instead. Other AI tools can be given the file as plain instructions.
+
 ## Local books
 
 Books bought elsewhere or scanned can sit in the same library. List their folders under **Settings › Local books** and press **Scan local folders**, or from the command line:

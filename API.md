@@ -5,6 +5,15 @@ Every feature of DTRPG Manager is available as a JSON API over HTTP, so other pr
 - **Base URL:** `http://127.0.0.1:8642` (or `http://localhost:8642`), while `dtrpg-manager serve` is running.
 - **Endpoint list:** `GET /api` returns every endpoint with its methods and a one-line description. It is generated from the code, so it is always current.
 
+**For Claude in other projects:** [integrations/claude/dtrpg-manager/SKILL.md](integrations/claude/dtrpg-manager/SKILL.md) is a Claude Code skill that teaches Claude this API: conventions, the common calls, and which calls need the user's permission. Install it for every project:
+
+```bash
+mkdir -p ~/.claude/skills/dtrpg-manager
+cp integrations/claude/dtrpg-manager/SKILL.md ~/.claude/skills/dtrpg-manager/
+```
+
+To install it for one project only, copy it to that project's `.claude/skills/dtrpg-manager/` instead. Other AI tools can be given the file as plain instructions.
+
 ## Running it in the background
 
 `dtrpg-manager serve --no-browser` starts the server without opening a browser. To keep it running on Linux, add a systemd user service at `~/.config/systemd/user/dtrpg-manager.service`:
